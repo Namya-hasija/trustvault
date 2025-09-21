@@ -72,7 +72,7 @@ Transaction Details:
 - Merchant: ${transaction.merchant}
 - Location: ${transaction.location || 'Unknown'}
 - Payment Method: ${transaction.paymentMethod}
-- Timestamp: ${transaction.timestamp.toISOString()}
+- Timestamp: ${new Date(transaction.timestamp).toISOString()}
 
 User History Context:
 ${transaction.userHistory ? `

@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { analyzeFraudRisk, analyzeCompliance, type TransactionData } from "./openai";
 import { 
+  insertUserSchema,
   insertTransactionSchema,
   insertIdentityVerificationSchema,
   insertComplianceRecordSchema,
@@ -12,6 +13,18 @@ import {
 } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // User Management API
+  app.post("/api/users", async (req, res) => {
+    try {
+      const userData = insertUserSchema.parse(req.body);
+      const user = await storage.createUser(userData);
+      res.json({ id: user.id, username: user.username, email: user.email });
+    } catch (error) {
+      console.error('Create user error:', error);
+      res.status(500).json({ error: 'Failed to create user' });
+    }
+  });
+
   // Fraud Detection API
   app.post("/api/transactions/analyze", async (req, res) => {
     try {
@@ -145,7 +158,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             type,
             status: complianceAnalysis.overallScore > 90 ? 'compliant' : 
                    complianceAnalysis.overallScore > 70 ? 'warning' : 'non-compliant',
-            score: Math.max(60, complianceAnalysis.overallScore + Math.random() * 20 - 10),
+            score: Math.floor(Math.max(60, complianceAnalysis.overallScore + Math.random() * 20 - 10)),
             description: `${type.toUpperCase()} compliance assessment based on AI analysis`
           })
         )

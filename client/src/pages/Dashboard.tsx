@@ -5,93 +5,90 @@ import { ComplianceStatus } from "@/components/ComplianceStatus";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Shield, Activity, Users, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Shield, Activity, Users, AlertTriangle, TrendingUp, Loader2 } from 'lucide-react';
+import { useQuery } from "@tanstack/react-query";
 
 export default function Dashboard() {
-  // todo: remove mock functionality
-  const mockMetrics = [
+  // Use a real user ID - in a real app, this would come from authentication
+  const userId = "c94061d4-4da7-495c-8948-880857b7e75b"; // The demo user ID from our test
+
+  const { data: dashboardData, isLoading, error } = useQuery({
+    queryKey: ["/api/dashboard", userId],
+    enabled: true,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="p-6 flex items-center justify-center h-96" data-testid="dashboard-loading">
+        <div className="flex items-center gap-2">
+          <Loader2 className="animate-spin" />
+          <span>Loading security dashboard...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 flex items-center justify-center h-96" data-testid="dashboard-error">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold mb-2">Unable to load dashboard</h2>
+          <p className="text-muted-foreground">Please try refreshing the page</p>
+        </div>
+      </div>
+    );
+  }
+
+  const data = dashboardData as any || {};
+  const metrics = data.metrics || {
+    totalAssets: 0,
+    activeAlerts: 0,
+    avgCompliance: 0,
+    dailyTransactions: 0
+  };
+  const fraudData = data.fraudData || [];
+  const recentTransactions = data.recentTransactions || [];
+  const complianceRecords = data.complianceRecords || [];
+
+  const securityMetrics = [
     {
-      label: "Active Threats",
-      value: 3,
+      label: "Active Alerts",
+      value: metrics.activeAlerts || 0,
       trend: "down" as const,
       icon: AlertTriangle,
       color: "bg-red-500",
     },
     {
-      label: "Protected Assets",
-      value: "$2.4M",
+      label: "Total Assets",
+      value: `$${(metrics.totalAssets || 0).toLocaleString()}`,
       trend: "up" as const,
       icon: Shield,
       color: "bg-green-500",
     },
     {
-      label: "Active Users",
-      value: 1247,
-      trend: "up" as const,
+      label: "Compliance Score",
+      value: `${metrics.avgCompliance || 0}%`,
+      trend: "stable" as const,
       icon: Users,
       color: "bg-blue-500",
     },
     {
       label: "Daily Transactions",
-      value: "8.2K",
+      value: metrics.dailyTransactions || 0,
       trend: "stable" as const,
       icon: Activity,
       color: "bg-purple-500",
     },
   ];
 
-  const recentTransactions = [
-    {
-      id: "tx_001",
-      amount: 2500.00,
-      merchant: "Amazon Web Services",
-      timestamp: new Date(Date.now() - 1000 * 60 * 30),
-      status: "approved" as const,
-      riskScore: 15,
-      location: "Seattle, WA",
-      paymentMethod: "Business Credit Card"
-    },
-    {
-      id: "tx_002", 
-      amount: 15000.00,
-      merchant: "Crypto Exchange Pro",
-      timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2),
-      status: "flagged" as const,
-      riskScore: 78,
-      location: "Unknown Location",
-      paymentMethod: "Bank Transfer"
-    },
-  ];
-
-  const fraudData = Array.from({ length: 24 }, (_, i) => {
-    const now = new Date();
-    const timestamp = new Date(now.getTime() - (23 - i) * 60 * 60 * 1000);
-    return {
-      timestamp: timestamp.toISOString(),
-      threats: Math.floor(Math.random() * 50) + 10,
-      blocked: Math.floor(Math.random() * 30) + 5,
-      flagged: Math.floor(Math.random() * 20) + 2,
-    };
-  });
-
-  const complianceItems = [
-    {
-      id: "kyc",
-      name: "KYC Compliance",
-      status: "compliant" as const,
-      score: 95,
-      lastChecked: new Date(Date.now() - 1000 * 60 * 60 * 2),
-      description: "Customer identity verification complete"
-    },
-    {
-      id: "aml",
-      name: "Anti-Money Laundering",
-      status: "warning" as const,
-      score: 78,
-      lastChecked: new Date(Date.now() - 1000 * 60 * 30),
-      description: "Some patterns require review"
-    },
-  ];
+  const complianceItems = complianceRecords.map((record: any) => ({
+    id: record.id,
+    name: record.type.toUpperCase() + " Compliance",
+    status: record.status,
+    score: record.score,
+    lastChecked: new Date(record.lastChecked),
+    description: record.description
+  }));
 
   return (
     <div className="p-6 space-y-8" data-testid="dashboard-page">
@@ -111,14 +108,17 @@ export default function Dashboard() {
       </div>
 
       <SecurityDashboard 
-        overallSecurity={87}
-        metrics={mockMetrics}
-        recentAlerts={3}
+        overallSecurity={metrics.avgCompliance || 87}
+        metrics={securityMetrics}
+        recentAlerts={metrics.activeAlerts || 0}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <FraudDetectionChart data={fraudData} timeframe="24h" />
-        <ComplianceStatus items={complianceItems} overallScore={85} />
+        <ComplianceStatus 
+          items={complianceItems} 
+          overallScore={metrics.avgCompliance || 85} 
+        />
       </div>
 
       <Card>
@@ -132,7 +132,7 @@ export default function Dashboard() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {recentTransactions.map((transaction) => (
+            {recentTransactions.map((transaction: any) => (
               <TransactionCard 
                 key={transaction.id}
                 transaction={transaction}
